@@ -4,10 +4,8 @@ import logging
 import os
 import uuid
 
-from fastapi import FastAPI, File, HTTPException, UploadFile
-# from fastapi.responses import Response
 from datetime import datetime, timezone
-
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from app.merge import InvalidPdfError, merge_pdfs, validate_pdf
 from app.storage import S3Storage
 
