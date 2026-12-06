@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+pdfmerge/
+try_merge.py
+*.pdf
