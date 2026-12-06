@@ -2,11 +2,14 @@
 
 import logging
 import os
+import uuid
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
-from fastapi.responses import Response
+# from fastapi.responses import Response
+from datetime import datetime, timezone
 
 from app.merge import InvalidPdfError, merge_pdfs, validate_pdf
+from app.storage import S3Storage
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("pdfmerge")
@@ -19,6 +22,13 @@ MAX_FILES = int(os.getenv("MAX_FILES", "10"))
 MAX_FILE_MB = int(os.getenv("MAX_FILE_MB", "20"))
 MAX_PAGES = int(os.getenv("MAX_PAGES", "500"))
 
+S3_BUCKET = os.getenv("S3_BUCKET", "pdfmerge-local")
+AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
+S3_ENDPOINT_URL = os.getenv("S3_ENDPOINT_URL") or None  # empty = real AWS
+URL_EXPIRY_SECONDS = int(os.getenv("URL_EXPIRY_SECONDS", "900"))
+
+storage = S3Storage(S3_BUCKET, AWS_REGION, S3_ENDPOINT_URL, URL_EXPIRY_SECONDS)
+
 @app.get("/health")
 def health() -> dict:
     """Used by Docker/Kubernetes to check that the app is alive."""
@@ -26,7 +36,7 @@ def health() -> dict:
 
 
 @app.post("/merge")
-async def merge(files: list[UploadFile] = File(..., description="2 or more PDFs, in merge order")):
+async def merge(files: list[UploadFile] = File(..., description="2 or more PDFs, in merge order")) -> dict:
     # 1. Check how many files were sent
     if len(files) < 2:
         raise HTTPException(status_code=400, detail="Upload at least 2 PDF files")
@@ -46,15 +56,27 @@ async def merge(files: list[UploadFile] = File(..., description="2 or more PDFs,
         except InvalidPdfError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    # 3. Merge and return the PDF as a download
+    # 3. Merge
     merged, pages = merge_pdfs(readers)
-    log.info("merged files=%d pages=%d bytes=%d", len(files), pages, len(merged))
 
-    return Response(
-        content=merged,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": 'attachment; filename="merged.pdf"',
-            "X-Total-Pages": str(pages),
-        },
-    )
+    # 4. Store in S3 under a unique, date-based key
+    job_id = uuid.uuid4().hex
+    day = datetime.now(timezone.utc).strftime("%Y/%m/%d")
+    key = f"merged/{day}/{job_id}.pdf"
+
+    try:
+        storage.put_pdf(key, merged)
+        url = storage.download_url(key, f"merged-{job_id[:8]}.pdf")
+    except Exception:
+        log.exception("S3 upload failed for job %s", job_id)
+        raise HTTPException(status_code=502, detail="Could not store the merged PDF") from None
+
+    log.info("job=%s files=%d pages=%d bytes=%d key=%s", job_id, len(files), pages, len(merged), key)
+    return {
+        "id": job_id,
+        "pages": pages,
+        "s3_key": key,
+        "download_url": url,
+        "expires_in_seconds": URL_EXPIRY_SECONDS,
+    }
+
