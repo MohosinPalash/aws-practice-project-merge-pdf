@@ -1,0 +1,12 @@
+.venv/
+.git/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.pdf
+try_merge.py
+requirements-dev.txt
+tests/
+pdfmerge/
+README.md
+.env
