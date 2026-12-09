@@ -1,0 +1,61 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pdfmerge
+  namespace: pdfmerge
+  labels:
+    app: pdfmerge
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: pdfmerge
+  template:
+    metadata:
+      labels:
+        app: pdfmerge
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+      containers:
+        - name: api
+          image: pdfmerge:0.1.1
+          imagePullPolicy: IfNotPresent      # use the locally built image
+          ports:
+            - containerPort: 8000
+          envFrom:
+            - configMapRef:
+                name: pdfmerge-config
+            - secretRef:
+                name: pdfmerge-aws
+          readinessProbe:                    # "ready to receive traffic?"
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:                     # "still alive? if not, restart me"
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}                       # writable scratch space for large uploads

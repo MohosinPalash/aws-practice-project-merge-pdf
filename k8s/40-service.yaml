@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: pdfmerge
+  namespace: pdfmerge
+spec:
+  type: LoadBalancer      # Docker Desktop maps it to localhost; k3s supports it too
+  selector:
+    app: pdfmerge
+  ports:
+    - port: 8080          # port you open in the browser
+      targetPort: 8000    # port the container listens on

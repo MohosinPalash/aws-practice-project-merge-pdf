@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pdfmerge-config
+  namespace: pdfmerge
+data:
+  S3_BUCKET: "pdfmerge-local"
+  AWS_REGION: "us-east-1"
+  S3_ENDPOINT_URL: "http://host.docker.internal:5000"   # moto on your laptop; empty on real AWS
+  MAX_FILES: "5"
+  MAX_FILE_MB: "20"
+  MAX_PAGES: "500"
+  URL_EXPIRY_SECONDS: "900"
