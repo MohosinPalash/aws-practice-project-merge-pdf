@@ -5,3 +5,10 @@ __pycache__/
 pdfmerge/
 try_merge.py
 *.pdf
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+crash.log
