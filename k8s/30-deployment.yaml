@@ -20,7 +20,7 @@ spec:
         runAsUser: 10001
       containers:
         - name: api
-          image: pdfmerge:0.1.1
+          image: pdfmerge:0.1.2
           imagePullPolicy: IfNotPresent      # use the locally built image
           ports:
             - containerPort: 8000

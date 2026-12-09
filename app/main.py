@@ -4,6 +4,8 @@ import logging
 import os
 import uuid
 
+from pathlib import Path
+from fastapi.responses import FileResponse
 from datetime import datetime, timezone
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from app.merge import InvalidPdfError, merge_pdfs, validate_pdf
@@ -13,6 +15,13 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 log = logging.getLogger("pdfmerge")
 
 app = FastAPI(title="PDFMerge", version="0.1.0")
+STATIC_DIR = Path(__file__).parent / "static"
+
+
+@app.get("/", include_in_schema=False)
+def index() -> FileResponse:
+    """Serve the upload page."""
+    return FileResponse(STATIC_DIR / "index.html")
 
 # Read limits from environment variables, with safe defaults.
 # Later, Docker and Kubernetes change these without touching the code.
