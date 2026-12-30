@@ -12,3 +12,4 @@ try_merge.py
 *.tfstate.*
 *.tfvars
 crash.log
+floci_override.tf
