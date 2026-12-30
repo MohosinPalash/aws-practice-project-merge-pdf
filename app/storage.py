@@ -6,20 +6,28 @@ from botocore.config import Config
 
 
 class S3Storage:
-    def __init__(self, bucket: str, region: str, endpoint_url: str | None, url_expiry: int):
+    def __init__(
+        self,
+        bucket: str,
+        region: str,
+        endpoint_url: str | None,
+        url_expiry: int,
+        public_endpoint_url: str | None = None,
+    ):
         self.bucket = bucket
         self.url_expiry = url_expiry
-        self._client = boto3.client(
-            "s3",
-            region_name=region,
-            endpoint_url=endpoint_url,  # None = real AWS. A URL = fake S3 (moto)
-            config=Config(
-                signature_version="s3v4",
-                s3={"addressing_style": "path"},
-                connect_timeout=3,
-                read_timeout=10,
-                retries={"total_max_attempts": 2},
-            ),
+        config = Config(
+            signature_version="s3v4",
+            s3={"addressing_style": "path"},
+            connect_timeout=3,
+            read_timeout=10,
+            retries={"total_max_attempts": 2},
+        )
+        # Used by the app to upload. None = real AWS, a URL = local S3 (Floci)
+        self._client = boto3.client("s3", region_name=region, endpoint_url=endpoint_url, config=config)
+        # Used only to build download links, with an address the browser can reach
+        self._link_client = boto3.client(
+            "s3", region_name=region, endpoint_url=public_endpoint_url or endpoint_url, config=config
         )
 
     def put_pdf(self, key: str, data: bytes) -> None:
@@ -32,7 +40,7 @@ class S3Storage:
         )
 
     def download_url(self, key: str, filename: str) -> str:
-        return self._client.generate_presigned_url(
+        return self._link_client.generate_presigned_url(
             "get_object",
             Params={
                 "Bucket": self.bucket,

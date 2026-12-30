@@ -1,5 +1,5 @@
 $env:AWS_ACCESS_KEY_ID="test"
 $env:AWS_SECRET_ACCESS_KEY="test"
 $env:AWS_REGION="us-east-1"
-$env:S3_BUCKET="pdfmerge-local"
-$env:S3_ENDPOINT_URL="http://localhost:5000"
+$env:S3_BUCKET="pdfmerge-000000000000-us-east-1"
+$env:S3_ENDPOINT_URL="http://localhost:4566"

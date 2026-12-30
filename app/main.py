@@ -44,9 +44,10 @@ MAX_PAGES = int(os.getenv("MAX_PAGES", "500"))
 S3_BUCKET = os.getenv("S3_BUCKET", "pdfmerge-local")
 AWS_REGION = os.getenv("AWS_REGION", "us-east-1")
 S3_ENDPOINT_URL = os.getenv("S3_ENDPOINT_URL") or None  # empty = real AWS
+S3_PUBLIC_ENDPOINT_URL = os.getenv("S3_PUBLIC_ENDPOINT_URL") or None  # address used in download links
 URL_EXPIRY_SECONDS = int(os.getenv("URL_EXPIRY_SECONDS", "900"))
 
-storage = S3Storage(S3_BUCKET, AWS_REGION, S3_ENDPOINT_URL, URL_EXPIRY_SECONDS)
+storage = S3Storage(S3_BUCKET, AWS_REGION, S3_ENDPOINT_URL, URL_EXPIRY_SECONDS, S3_PUBLIC_ENDPOINT_URL)
 
 @app.exception_handler(HTTPException)
 async def log_rejected_request(request: Request, exc: HTTPException):

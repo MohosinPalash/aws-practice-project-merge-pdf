@@ -4,9 +4,10 @@ metadata:
   name: pdfmerge-config
   namespace: pdfmerge
 data:
-  S3_BUCKET: "pdfmerge-local"
+  S3_BUCKET: "pdfmerge-000000000000-us-east-1"
   AWS_REGION: "us-east-1"
-  S3_ENDPOINT_URL: "http://host.docker.internal:5000"   # moto on your laptop; empty on real AWS
+  S3_ENDPOINT_URL: "http://host.docker.internal:4566"   # Floci, as seen from the pods; empty on real AWS
+  S3_PUBLIC_ENDPOINT_URL: "http://localhost:4566"        # Floci, as seen from the browser; empty on real AWS
   MAX_FILES: "5"
   MAX_FILE_MB: "20"
   MAX_PAGES: "500"
