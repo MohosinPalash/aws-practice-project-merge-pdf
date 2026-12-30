@@ -1,0 +1,109 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fluent-bit-config
+  namespace: pdfmerge
+data:
+  fluent-bit.yaml: |
+    service:
+      flush: 2
+      log_level: info
+
+    multiline_parsers:
+      # A new event starts with a date or a level. Other lines (tracebacks) belong to it.
+      - name: pdfmerge
+        type: regex
+        flush_timeout: 2000
+        rules:
+          - state: start_state
+            regex: '/^(\d{4}-\d{2}-\d{2} |INFO:|WARNING:|ERROR:|CRITICAL:)/'
+            next_state: cont
+          - state: cont
+            regex: '/^(?!\d{4}-\d{2}-\d{2} |INFO:|WARNING:|ERROR:|CRITICAL:)/'
+            next_state: cont
+
+    pipeline:
+      inputs:
+        - name: tail
+          path: /var/log/containers/pdfmerge-*_pdfmerge_api-*.log
+          multiline.parser: docker, cri
+          tag: <pod_name>
+          tag_regex: (?<pod_name>pdfmerge-[a-z0-9-]+)_pdfmerge_
+          refresh_interval: 5
+      filters:
+        # Keep the app's own logs and errors (stderr), skip request lines (stdout)
+        - name: grep
+          match: "*"
+          regex: stream ^stderr$
+        - name: multiline
+          match: "*"
+          multiline.key_content: log
+          multiline.parser: pdfmerge
+      outputs:
+        - name: cloudwatch_logs
+          match: "*"
+          region: us-east-1
+          log_group_name: /pdfmerge/app
+          log_stream_prefix: "pod/"
+          log_key: log
+          auto_create_group: false
+          retry_limit: 10
+          endpoint: host.docker.internal   # Floci. Remove these 3 lines on real AWS
+          port: 4566
+          tls.verify: off
+---
+apiVersion: apps/v1
+kind: DaemonSet                  # one log collector per node
+metadata:
+  name: fluent-bit
+  namespace: pdfmerge
+  labels:
+    app: fluent-bit
+spec:
+  selector:
+    matchLabels:
+      app: fluent-bit
+  template:
+    metadata:
+      labels:
+        app: fluent-bit
+    spec:
+      containers:
+        - name: fluent-bit
+          image: fluent/fluent-bit:5.2.2
+          args: ["-c", "/config/fluent-bit.yaml"]
+          envFrom:
+            - secretRef:
+                name: pdfmerge-aws       # fake keys, for Floci only
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: config
+              mountPath: /config
+              readOnly: true
+            - name: varlog
+              mountPath: /var/log
+              readOnly: true
+            - name: containers
+              mountPath: /var/lib/docker/containers
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: fluent-bit-config
+        - name: varlog
+          hostPath:
+            path: /var/log
+        - name: containers               # /var/log/containers links to these files
+          hostPath:
+            path: /var/lib/docker/containers

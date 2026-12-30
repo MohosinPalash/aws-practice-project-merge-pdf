@@ -20,3 +20,9 @@ variable "allowed_cidr" {
   description = "Your public IP in CIDR form (e.g. 203.0.113.10/32). Only this IP can reach the app"
   type        = string
 }
+
+variable "alarm_period" {
+  description = "Seconds per alarm check. Keep 60 on real AWS; 10 gives a faster demo on Floci"
+  type        = number
+  default     = 60
+}
