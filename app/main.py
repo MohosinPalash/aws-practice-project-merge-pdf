@@ -1,5 +1,6 @@
 """PDFMerge API: upload 2+ PDFs and get one merged PDF back."""
 
+import asyncio
 import logging
 import os
 import uuid
@@ -7,12 +8,23 @@ import uuid
 from pathlib import Path
 from fastapi.responses import FileResponse
 from datetime import datetime, timezone
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.exception_handlers import http_exception_handler
 from app.merge import InvalidPdfError, merge_pdfs, validate_pdf
 from app.storage import S3Storage
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("pdfmerge")
+
+class HideHealthyChecks(logging.Filter):
+    """Drop successful /health lines so real errors are easy to see."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        return not ("GET /health " in message and message.endswith(" 200"))
+
+
+logging.getLogger("uvicorn.access").addFilter(HideHealthyChecks())
 
 app = FastAPI(title="PDFMerge", version="0.1.0")
 STATIC_DIR = Path(__file__).parent / "static"
@@ -35,6 +47,13 @@ S3_ENDPOINT_URL = os.getenv("S3_ENDPOINT_URL") or None  # empty = real AWS
 URL_EXPIRY_SECONDS = int(os.getenv("URL_EXPIRY_SECONDS", "900"))
 
 storage = S3Storage(S3_BUCKET, AWS_REGION, S3_ENDPOINT_URL, URL_EXPIRY_SECONDS)
+
+@app.exception_handler(HTTPException)
+async def log_rejected_request(request: Request, exc: HTTPException):
+    """Log why a request was rejected (400, 413). 502 is already logged with its traceback."""
+    if exc.status_code < 500:
+        log.warning("rejected path=%s status=%d reason=%r", request.url.path, exc.status_code, exc.detail)
+    return await http_exception_handler(request, exc)
 
 @app.get("/health")
 def health() -> dict:
@@ -64,7 +83,7 @@ async def merge(files: list[UploadFile] = File(..., description="2 or more PDFs,
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     # 3. Merge
-    merged, pages = merge_pdfs(readers)
+    merged, pages = await asyncio.to_thread(merge_pdfs, readers)
 
     # 4. Store in S3 under a unique, date-based key
     job_id = uuid.uuid4().hex
@@ -72,7 +91,7 @@ async def merge(files: list[UploadFile] = File(..., description="2 or more PDFs,
     key = f"merged/{day}/{job_id}.pdf"
 
     try:
-        storage.put_pdf(key, merged)
+        await asyncio.to_thread(storage.put_pdf, key, merged)
         url = storage.download_url(key, f"merged-{job_id[:8]}.pdf")
     except Exception:
         log.exception("S3 upload failed for job %s", job_id)

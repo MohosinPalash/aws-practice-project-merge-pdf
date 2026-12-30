@@ -13,7 +13,13 @@ class S3Storage:
             "s3",
             region_name=region,
             endpoint_url=endpoint_url,  # None = real AWS. A URL = fake S3 (moto)
-            config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+            config=Config(
+                signature_version="s3v4",
+                s3={"addressing_style": "path"},
+                connect_timeout=3,
+                read_timeout=10,
+                retries={"total_max_attempts": 2},
+            ),
         )
 
     def put_pdf(self, key: str, data: bytes) -> None:
