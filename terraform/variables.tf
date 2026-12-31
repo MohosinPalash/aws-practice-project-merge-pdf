@@ -26,3 +26,19 @@ variable "alarm_period" {
   type        = number
   default     = 60
 }
+
+variable "monthly_budget_usd" {
+  description = "Monthly spending limit in USD. Alerts are sent before and when it is reached"
+  type        = number
+  default     = 5
+}
+
+variable "alert_email" {
+  description = "Email address that receives the budget alerts"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[^@ ]+@[^@ ]+\\.[^@ ]+$", var.alert_email))
+    error_message = "Enter a valid email address."
+  }
+}
