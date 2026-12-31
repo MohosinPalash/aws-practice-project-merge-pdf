@@ -3,13 +3,15 @@ services:
     image: floci/floci:2.7.0
     container_name: floci
     ports:
-      - "4566:4566"
+      - "127.0.0.1:4566:4566" 
     volumes:
       - floci-data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock   # lets Floci run the ECR storage container
     environment:
       FLOCI_STORAGE_MODE: persistent
       FLOCI_STORAGE_PERSISTENT_PATH: /app/data
       FLOCI_TLS_ENABLED: "true"
+      FLOCI_SERVICES_ECR_URI_STYLE: path
 
 volumes:
   floci-data:
